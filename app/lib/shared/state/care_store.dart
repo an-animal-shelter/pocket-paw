@@ -24,6 +24,29 @@ class BuddiesNotifier extends Notifier<List<Buddy>> {
           note: (note == null || note.trim().isEmpty) ? null : note.trim(),
         ));
   }
+
+  /// QA tools only: sets one bar directly, bypassing care rules.
+  void setStat(String buddyId, CareStat stat, int value) {
+    final v = value.clamp(0, CareRules.max);
+    state = [
+      for (final b in state)
+        if (b.id != buddyId)
+          b
+        else
+          switch (stat) {
+            CareStat.hunger => b.copyWith(hunger: v),
+            CareStat.health => b.copyWith(health: v),
+            CareStat.mood => b.copyWith(mood: v),
+          },
+    ];
+  }
+
+  /// QA tools only: back to the starting values.
+  void resetStats(String buddyId) {
+    state = [
+      for (final b in state) b.id == buddyId ? MockBuddies.byId(buddyId) : b,
+    ];
+  }
 }
 
 final buddiesProvider =

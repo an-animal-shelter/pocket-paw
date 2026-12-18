@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand terracotta, same as AppColors.terracotta -->
+    <color name="ic_launcher_background">#E07A5F</color>
+</resources>

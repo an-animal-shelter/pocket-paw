@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../shared/models/buddy.dart';
 import '../shared/models/care_item.dart';
 import '../shared/models/care_rules.dart';
+import '../shared/widgets/bar_fill.dart';
 import '../shared/widgets/care_icon.dart';
 import '../shared/widgets/round_back_button.dart';
 import '../theme/app_theme.dart';
@@ -84,15 +85,17 @@ class _CareActionScreenState extends State<CareActionScreen> {
                     const SizedBox(height: 24),
                     Row(
                       children: [
-                        Text(
-                          '${item.stat.name} after care',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.ink,
+                        Expanded(
+                          child: Text(
+                            '${item.stat.name} after care',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.ink,
+                            ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         Text(
                           '$before% to $after%',
                           style: TextStyle(
@@ -255,17 +258,11 @@ class _BeforeAfterBar extends StatelessWidget {
         child: Stack(
           children: [
             const Positioned.fill(child: ColoredBox(color: AppColors.sand)),
-            FractionallySizedBox(
-              widthFactor: after / 100,
-              child: ColoredBox(color: color.withValues(alpha: 0.4)),
+            BarFill(
+              percent: after.toDouble(),
+              color: color.withValues(alpha: 0.4),
             ),
-            FractionallySizedBox(
-              widthFactor: before / 100,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(100),
-                child: ColoredBox(color: color),
-              ),
-            ),
+            BarFill(percent: before.toDouble(), color: color),
           ],
         ),
       ),

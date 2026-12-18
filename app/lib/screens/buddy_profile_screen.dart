@@ -18,6 +18,7 @@ class BuddyProfileScreen extends StatefulWidget {
     required this.buddy,
     this.onBack,
     this.onCareTap,
+    this.onQaTap,
   });
 
   final Buddy buddy;
@@ -25,6 +26,9 @@ class BuddyProfileScreen extends StatefulWidget {
 
   /// Opens 04 care action once it exists.
   final ValueChanged<CareItem>? onCareTap;
+
+  /// Opens the tester panel; the "qa" button is hidden when null.
+  final VoidCallback? onQaTap;
 
   @override
   State<BuddyProfileScreen> createState() => _BuddyProfileScreenState();
@@ -41,9 +45,23 @@ class _BuddyProfileScreenState extends State<BuddyProfileScreen> {
   @override
   void initState() {
     super.initState();
-    // Highlight the item for the lowest bar (milo: hunger 35% → dinner).
+    _selected = _suggestedItem();
+  }
+
+  @override
+  void didUpdateWidget(BuddyProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Bars changed while the screen is open (QA panel): suggest again.
+    if (CareRules.neediestStat(widget.buddy) !=
+        CareRules.neediestStat(oldWidget.buddy)) {
+      _selected = _suggestedItem();
+    }
+  }
+
+  /// The item for the lowest bar (milo: hunger 35% → dinner).
+  CareItem _suggestedItem() {
     final stat = CareRules.neediestStat(widget.buddy);
-    _selected = _items.firstWhere((i) => i.stat == stat, orElse: () => _items.first);
+    return _items.firstWhere((i) => i.stat == stat, orElse: () => _items.first);
   }
 
   @override
@@ -91,6 +109,19 @@ class _BuddyProfileScreenState extends State<BuddyProfileScreen> {
               onTap: widget.onBack ?? () => Navigator.maybePop(context),
             ),
           ),
+          if (widget.onQaTap != null)
+            Positioned(
+              top: topInset + 8,
+              right: 16,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.ink,
+                  minimumSize: const Size(56, 40),
+                ),
+                onPressed: widget.onQaTap,
+                child: const Text('qa'),
+              ),
+            ),
         ],
       ),
     );

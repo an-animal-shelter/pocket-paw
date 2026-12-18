@@ -26,6 +26,9 @@ void main() {
     expect(find.text('care for milo'), findsOneWidget);
     expect(find.text('bowl of dinner'), findsOneWidget);
 
+    // The last row can be below the fold.
+    await tester.ensureVisible(find.text('squeaky toy'));
+    await tester.pump();
     await tester.tap(find.text('squeaky toy'));
     expect(tapped?.id, 'squeaky_toy');
   });

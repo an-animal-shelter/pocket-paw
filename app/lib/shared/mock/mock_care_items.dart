@@ -34,7 +34,7 @@ abstract final class MockCareItems {
   static const vetCheckup = CareItem(
     id: 'vet_checkup',
     title: 'vet checkup',
-    effectLabel: 'full health care',
+    effectLabel: 'boosts health +50%',
     priceUsd: 25,
     icon: MockPhotos.vet,
     stat: CareStat.health,

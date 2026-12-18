@@ -40,7 +40,7 @@ class CareItem {
   /// 04: "send dinner to {name}"
   final String actionTitle;
 
-  /// 04: "100% goes straight to <shelter> for {purpose}." — "{name}'s evening meal"
+  /// 04: "100% goes straight to `<shelter>` for {purpose}." — "{name}'s evening meal"
   final String purpose;
 
   /// 05: "yay! {name}'s dinner is on the way"

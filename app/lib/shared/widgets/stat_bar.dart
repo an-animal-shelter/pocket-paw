@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
+import 'bar_fill.dart';
 
 /// "hunger ........ 35%" with a rounded progress bar below.
 class StatBar extends StatelessWidget {
@@ -38,10 +39,7 @@ class StatBar extends StatelessWidget {
             child: Stack(
               children: [
                 const Positioned.fill(child: ColoredBox(color: AppColors.sand)),
-                FractionallySizedBox(
-                  widthFactor: value.clamp(0, 100) / 100,
-                  child: ColoredBox(color: color),
-                ),
+                BarFill(percent: value.toDouble(), color: color),
               ],
             ),
           ),

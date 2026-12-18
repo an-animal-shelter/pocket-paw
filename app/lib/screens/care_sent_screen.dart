@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../shared/models/buddy.dart';
 import '../shared/models/care_item.dart';
 import '../shared/models/care_rules.dart';
+import '../shared/widgets/bar_fill.dart';
 import '../shared/widgets/buddy_photo.dart';
 import '../theme/app_theme.dart';
 
@@ -308,13 +309,10 @@ class _GrowingBar extends StatelessWidget {
           children: [
             const Positioned.fill(child: ColoredBox(color: AppColors.sand)),
             TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: value / 100),
+              tween: Tween(begin: 0, end: value.toDouble()),
               duration: const Duration(milliseconds: 700),
               curve: Curves.easeOutCubic,
-              builder: (_, v, _) => FractionallySizedBox(
-                widthFactor: v,
-                child: ColoredBox(color: color),
-              ),
+              builder: (_, v, _) => BarFill(percent: v, color: color),
             ),
           ],
         ),

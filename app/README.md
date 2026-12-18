@@ -60,6 +60,10 @@ pocket-paw/                     ← корінь git-репозиторію
 └── app/                        ← Flutter-застосунок (ця папка, тут лежить README)
     ├── pubspec.yaml            ← залежності та ВЕРСІЯ застосунку
     ├── supabase.json           ← ключі Supabase (НЕ в git)
+    ├── firebase_distribution.env         ← App ID і тестувальники Firebase (НЕ в git)
+    ├── firebase_distribution.env.example ← шаблон для нього (у git)
+    ├── scripts/
+    │   └── android_firebase.sh ← збірка APK + завантаження у Firebase App Distribution
     ├── lib/
     │   ├── main.dart           ← точка входу: Supabase.initialize + MaterialApp
     │   └── screens/
@@ -90,6 +94,7 @@ pocket-paw/                     ← корінь git-репозиторію
 | iOS Simulator runtime | запуск на симуляторі | Xcode → Settings → **Components** → iOS |
 | **Android Studio** | Android SDK та емулятор (лише для Android) | `flutter doctor` |
 | Supabase CLI (необов'язково) | застосування міграцій | `supabase --version` |
+| Firebase CLI (необов'язково) | завантаження APK у Firebase однією командою, див. 12.B.4 | `firebase --version` |
 | **Apple Developer Program** ($99/рік) | TestFlight і App Store | акаунт у developer.apple.com |
 
 Загальна перевірка середовища:
@@ -297,6 +302,26 @@ flutter test
 
 Запускайте обидві команди **перед кожною збіркою** для TestFlight.
 
+### 8.1. QA-панель: зміна показників тварин
+
+Для перевірки граничних значень на профілі тварини є чорна кнопка **qa** (праворуч угорі). Вона відкриває панель, де можна:
+
+- натиснути готове значення: hunger 59 / 60 / 61, health 49 / 50 / 51 / 69 / 70 / 71, mood 49 / 50 / 51;
+- змінити показник на 1 кнопками − / +;
+- повернути початкові значення — **reset to original**.
+
+Зміни діють до перезапуску застосунку.
+
+| Збірка | Кнопка **qa** |
+|---|---|
+| debug (`flutter run`) | є завжди |
+| release з `--dart-define=QA_TOOLS=true` (збірки для тестувальників) | є |
+| release без цього прапорця | немає |
+
+> ⚠️ Для публікації в **App Store / Google Play** збирайте **без** `--dart-define=QA_TOOLS=true`. Збірку TestFlight з QA-панеллю не відправляйте на публікацію — зробіть нову з наступним `+N`.
+
+Код: `lib/shared/qa/qa_stats_sheet.dart`.
+
 ---
 
 ## 9. Що вже налаштовано для релізних збірок
@@ -310,8 +335,9 @@ flutter test
 | App ID `com.pashatishinin.pocketPaw` | developer.apple.com → Identifiers | ✅ Зареєстрований (Xcode створив його автоматично як *XC com pashatishinin pocketPaw*). |
 | Застосунок **Pocket Paw** | App Store Connect → Apps | ✅ Створений. |
 | Підпис Android | `android/app/build.gradle.kts` | Поки **debug-ключ** — достатньо для роздачі APK тестувальникам, але не для Google Play. |
+| Іконка застосунку | `ios/Runner/Assets.xcassets/AppIcon.appiconset`, `android/app/src/main/res/mipmap-*` | Знак кишеньки з лапкою на `#E07A5F`. Оригінал 1024×1024 — `assets/brand/app_icon.png`; для сторінки в Google Play — `assets/brand/play_store_icon_512.png`. |
 
-Ще не зроблено: власна іконка застосунку, екран запуску (launch screen) з логотипом, ключ підпису для Google Play.
+Ще не зроблено: екран запуску (launch screen) з логотипом, ключ підпису для Google Play.
 
 ---
 
@@ -413,7 +439,7 @@ flutter test
 ### Крок 3. Зібрати архів для App Store
 
 ```bash
-flutter build ipa --release --dart-define-from-file=supabase.json
+flutter build ipa --release --dart-define-from-file=supabase.json --dart-define=QA_TOOLS=true
 ```
 
 Що робить команда:
@@ -519,7 +545,7 @@ open -a Transporter build/ios/ipa/                      # відкрити Trans
 ### Варіант A: APK напряму (найшвидший)
 
 ```bash
-flutter build apk --release --dart-define-from-file=supabase.json
+flutter build apk --release --dart-define-from-file=supabase.json --dart-define=QA_TOOLS=true
 open build/app/outputs/flutter-apk/     # відкрити папку з файлом у Finder
 ```
 
@@ -541,9 +567,111 @@ open build/app/outputs/flutter-apk/     # відкрити папку з фай�
 
 Для оновлення поверх старої версії піднімайте `+N` у `pubspec.yaml` — тоді дані застосунку зберігаються.
 
-### Варіант B: Firebase App Distribution
+### Варіант B: Firebase App Distribution (основний для Android)
 
-Безкоштовний аналог TestFlight для Android: тестувальники отримують запрошення на пошту, а оновлення — у застосунку **App Tester**. Завантажується той самий `app-release.apk` (Firebase Console → App Distribution).
+Безкоштовний аналог TestFlight для Android: тестувальники отримують запрошення на пошту, встановлюють застосунок через **App Tester** і отримують там кожну нову збірку.
+
+Схема така сама, як у library app: **зібрати APK → завантажити його у Firebase Console вручну**.
+
+```
+pubspec.yaml (+N)  →  flutter build apk  →  build/app/outputs/flutter-apk/app-release.apk  →  Firebase Console  →  тестувальники
+```
+
+#### B.1. Один раз: проєкт і застосунок у Firebase
+
+1. Відкрити [console.firebase.google.com](https://console.firebase.google.com) → **Create a project** → назва, напр. `pocket-paw` → Google Analytics можна вимкнути → **Create**.
+2. На головній сторінці проєкту → іконка **Android** (Add app):
+   - **Android package name**: `com.pashatishinin.pocket_paw` — має **точно** збігатися з `applicationId` у `android/app/build.gradle.kts`, інакше Firebase не прийме APK;
+   - App nickname: `Pocket Paw Android`;
+   - SHA-1 — не потрібен;
+   - **Register app**. Кроки «Download google-services.json» і «Add Firebase SDK» **пропустити** (Next → Next → Continue to console): для App Distribution Firebase SDK у застосунку не потрібен.
+3. Меню ліворуч → **Run → App Distribution** → **Get started**.
+4. Вкладка **Testers & Groups** → **Add group** → назва `testers` → додати email тестувальників.
+
+#### B.2. Кожна нова збірка
+
+**1. Перейти до папки та перевірити код**
+
+```bash
+cd ~/Desktop/SaasProjects/side-projects/" an-animal-shelter"/pocket-paw/app
+flutter analyze
+flutter test
+```
+
+**2. Підняти номер збірки** у `pubspec.yaml` (розділ 10), напр. `1.1.0+3` → `1.1.0+4`.
+Без цього тестувальники не отримають оновлення в App Tester, а Android не встановить APK поверх новішої версії.
+
+**3. Зібрати APK**
+
+```bash
+flutter build apk --release --dart-define-from-file=supabase.json --dart-define=QA_TOOLS=true
+```
+
+- `flutter build apk` — збирає інсталяційний файл Android;
+- `--release` — оптимізована збірка, як у тестувальників;
+- `--dart-define-from-file=supabase.json` — вшиває ключі Supabase (розділ 5.1). **Без нього застосунок упаде в тестувальників.**
+
+Успіх закінчується рядком:
+
+```
+✓ Built build/app/outputs/flutter-apk/app-release.apk (… MB)
+```
+
+**4. Відкрити папку з APK**
+
+```bash
+open build/app/outputs/flutter-apk/
+```
+
+Відкриється Finder з файлом **`app-release.apk`** — саме його завантажуємо (не `app-release.apk.sha1`).
+
+**5. Завантажити у Firebase**
+
+1. Firebase Console → проєкт **pocket-paw** → **Run → App Distribution**.
+2. Угорі переконатися, що обрано застосунок **Pocket Paw Android** (`com.pashatishinin.pocket_paw`).
+3. Вкладка **Releases** → перетягнути `app-release.apk` з Finder у зону *«Drag and drop your APK or AAB here»* (або **Browse**).
+4. Дочекатися завантаження — з'явиться нова збірка з версією, напр. `1.1.0 (4)`.
+5. **Testers and groups** → додати групу `testers` (або окремі email).
+6. **Release notes** → коротко, що нового / що перевірити.
+7. **Distribute to N testers** → підтвердити.
+
+Перевірки Google немає — тестувальники отримують лист одразу.
+
+#### B.3. Що робить тестувальник
+
+1. Отримує лист *«… invited you to test Pocket Paw»* → відкриває його **на Android-телефоні** → **Get started**.
+2. Приймає запрошення → встановлює **App Tester** (сторінка підкаже) → у ньому **Pocket Paw** → **Download**.
+3. Дозволяє встановлення з невідомих джерел; якщо Play Protect попереджає — **Все одно встановити**.
+4. Нові збірки приходять листом і в App Tester → **Update**.
+
+Додати тестувальника пізніше: App Distribution → **Testers & Groups** → група `testers` → **Add testers** — він отримає доступ до останньої збірки без перезбирання.
+
+#### B.4. Необов'язково: усе однією командою (Firebase CLI)
+
+Те саме, що B.2, але без браузера — скрипт `scripts/android_firebase.sh` перевіряє код, збирає APK і сам завантажує його у Firebase:
+
+```bash
+./scripts/android_firebase.sh "Що нового"
+```
+
+Один раз перед цим:
+
+```bash
+npm install -g firebase-tools      # Firebase CLI (або brew install firebase-cli)
+firebase login                     # увійти тим самим Google-акаунтом
+cp firebase_distribution.env.example firebase_distribution.env
+open -e firebase_distribution.env  # вписати FIREBASE_APP_ID і FIREBASE_GROUPS
+```
+
+- **App ID**: ⚙ Project settings → General → Your apps → Android → **App ID** (вигляд `1:123456789012:android:abcdef…`, не `com.pashatishinin…`).
+- `FIREBASE_GROUPS` — alias групи з Testers & Groups, напр. `testers`.
+- `firebase_distribution.env` у `.gitignore`; у git лише шаблон `.example`.
+
+| Команда | Що відбувається |
+|---|---|
+| `./scripts/android_firebase.sh` | analyze + test + збірка + завантаження |
+| `SKIP_CHECKS=1 ./scripts/android_firebase.sh` | без analyze / test |
+| `BUILD_ONLY=1 ./scripts/android_firebase.sh` | лише зібрати APK (далі вручну, як у B.2) |
 
 ### Варіант C: Google Play Console → Internal testing
 
@@ -580,6 +708,15 @@ flutter build appbundle --release --dart-define-from-file=supabase.json
 | Відкрилась форма **New App Bundle** | обрано не той пункт | **Cancel** → «+» → **New App** |
 | Кнопка **Create** / **Next** неактивна | не заповнені обов'язкові поля | відмітити платформу iOS, обрати мову, вписати SKU / опис і feedback email |
 | `info • 'anonKey' is deprecated` | старий параметр Supabase | уже замінено на `publishableKey` |
+| `Permission denied` під час `./scripts/android_firebase.sh` | файл втратив право на виконання | `chmod +x scripts/android_firebase.sh` або `bash scripts/android_firebase.sh` |
+| `firebase: command not found` | не встановлено Firebase CLI | `npm install -g firebase-tools`, потім `firebase login` (розділ 12.B.4) |
+| `Failed to authenticate, have you run firebase login?` | CLI не залогінений або токен застарів | `firebase login --reauth` |
+| `HTTP Error: 404` / *App Distribution … app not found* | неправильний `FIREBASE_APP_ID` або App Distribution не увімкнено | скопіювати App ID з Project settings → Your apps (саме `1:…:android:…`, не `com.pashatishinin…`); App Distribution → **Get started** |
+| `HTTP Error: 403` / *The caller does not have permission* | CLI залогінений іншим Google-акаунтом | `firebase logout` → `firebase login` потрібним акаунтом; `firebase projects:list` має показати проєкт |
+| Firebase не приймає APK: *package name doesn't match* | у Firebase зареєстровано інший package name | Android-застосунок у Firebase має бути саме `com.pashatishinin.pocket_paw`; якщо помилились — Add app ще раз з правильним |
+| *Invalid group alias* / тестувальники не отримали лист | помилка в alias групи | Testers & Groups → назва групи → скопіювати alias у `FIREBASE_GROUPS` |
+| Тестувальник не бачить оновлення в App Tester | не піднятий `+N` у `pubspec.yaml` | підняти номер збірки, перезапустити скрипт |
+| На телефоні *«Застосунок не встановлено»* під час оновлення | APK підписаний іншим ключем (зібраний на іншому Mac) або `versionCode` менший | видалити стару версію з телефона і встановити знову; збирати завжди на одному Mac (debug-ключ лежить у `~/.android/debug.keystore`) |
 
 Якщо нічого не допомагає — `flutter doctor -v` і `flutter clean && flutter pub get`, потім повторити.
 
@@ -604,12 +741,18 @@ flutter devices
 flutter run -d "iPhone 17" --dart-define-from-file=supabase.json
 
 # iOS → TestFlight (спершу підняти +N у pubspec.yaml)
-flutter build ipa --release --dart-define-from-file=supabase.json
+flutter build ipa --release --dart-define-from-file=supabase.json --dart-define=QA_TOOLS=true
 open build/ios/archive/Runner.xcarchive   # → Distribute App → App Store Connect
 
 # Android APK для тестувальників
-flutter build apk --release --dart-define-from-file=supabase.json
+flutter build apk --release --dart-define-from-file=supabase.json --dart-define=QA_TOOLS=true
 open build/app/outputs/flutter-apk/
+
+# Android → Firebase App Distribution (спершу підняти +N у pubspec.yaml)
+flutter build apk --release --dart-define-from-file=supabase.json --dart-define=QA_TOOLS=true
+open build/app/outputs/flutter-apk/   # → Firebase Console → App Distribution → перетягнути app-release.apk
+# або все одразу через CLI (12.B.4):
+./scripts/android_firebase.sh "Що нового"
 
 # Android для Google Play
 flutter build appbundle --release --dart-define-from-file=supabase.json
@@ -631,3 +774,5 @@ flutter clean && flutter pub get
 | 2026-12-07 | Підготовка до TestFlight: дозвіл `INTERNET`, назва **Pocket Paw**, `ITSAppUsesNonExemptEncryption`, `publishableKey` |
 | 2026-12-07 | Стартовий екран **Welcome to Pocket Paw** (`lib/screens/welcome_screen.dart`), помаранчева тема, світла/темна тема, оновлений тест |
 | 2026-12-07 | App ID `com.pashatishinin.pocketPaw` та застосунок **Pocket Paw** в App Store Connect; перша збірка `1.0.0 (1)` |
+| 2026-12-14 | Android → Firebase App Distribution: розписано ручне завантаження APK (як у library app), необов'язковий скрипт `scripts/android_firebase.sh` + шаблон `firebase_distribution.env.example`, розділ 12.B |
+| 2026-12-18 | Іконка застосунку (iOS + Android), виправлено заповнення шкал, підпис vet checkup → `boosts health +50%`, QA-панель для граничних значень (розділ 8.1) |
