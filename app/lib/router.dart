@@ -10,6 +10,7 @@ import 'screens/updates_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'shared/mock/mock.dart';
 import 'shared/models/care_item.dart';
+import 'shared/qa/qa_stats_sheet.dart';
 import 'shared/state/care_store.dart';
 import 'shared/widgets/pocket_nav_bar.dart';
 
@@ -50,6 +51,8 @@ final router = GoRouter(
             buddy: ref.watch(buddyProvider(id)),
             onBack: () => context.pop(),
             onCareTap: (item) => context.push(Routes.care(id, item.id)),
+            onQaTap:
+                qaToolsEnabled ? () => showQaStatsSheet(context, id) : null,
           ),
         );
       },

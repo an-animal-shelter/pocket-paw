@@ -49,3 +49,6 @@ app.*.map.json
 
 # Supabase keys for --dart-define-from-file
 supabase.json
+
+# Firebase App Distribution config (scripts/android_firebase.sh)
+firebase_distribution.env
