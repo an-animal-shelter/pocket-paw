@@ -8,6 +8,7 @@ class SentCare {
     required this.item,
     required this.sentAt,
     this.note,
+    this.orderId,
   });
 
   final String buddyId;
@@ -16,4 +17,7 @@ class SentCare {
 
   /// Optional note for the shelter team (max 500 chars).
   final String? note;
+
+  /// Same id for every retry of one order, so it is counted once.
+  final String? orderId;
 }

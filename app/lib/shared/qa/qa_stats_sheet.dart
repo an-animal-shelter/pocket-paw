@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../models/care_item.dart';
 import '../models/care_rules.dart';
 import '../state/care_store.dart';
+import 'qa_network.dart';
 
 /// Tester-only tools. On in debug; in release builds only with
 /// `--dart-define=QA_TOOLS=true`. Never pass it for a store release.
@@ -27,7 +28,8 @@ Future<void> showQaStatsSheet(BuildContext context, String buddyId) =>
       builder: (_) => QaStatsSheet(buddyId: buddyId),
     );
 
-/// Sets a buddy's bars to any value, in memory until the app restarts.
+/// Sets a buddy's bars to any value, in memory until the app restarts, and
+/// breaks the internet for the next care on purpose.
 class QaStatsSheet extends ConsumerWidget {
   const QaStatsSheet({super.key, required this.buddyId});
 
@@ -64,6 +66,30 @@ class QaStatsSheet extends ConsumerWidget {
               key: const ValueKey('qa-reset'),
               onPressed: () => notifier.resetStats(buddyId),
               child: const Text('reset to original'),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'internet for the next care',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final network in QaNetwork.values)
+                  _PresetChip(
+                    key: ValueKey('qa-network-${network.name}'),
+                    label: network.label,
+                    selected: network == ref.watch(qaNetworkProvider),
+                    onTap: () =>
+                        ref.read(qaNetworkProvider.notifier).set(network),
+                  ),
+              ],
             ),
           ],
         ),
@@ -127,7 +153,7 @@ class _StatEditor extends StatelessWidget {
               for (final preset in qaPresets[stat]!)
                 _PresetChip(
                   key: ValueKey('qa-${stat.name}-$preset'),
-                  value: preset,
+                  label: '$preset',
                   selected: preset == value,
                   onTap: () => onChanged(preset),
                 ),
@@ -142,12 +168,12 @@ class _StatEditor extends StatelessWidget {
 class _PresetChip extends StatelessWidget {
   const _PresetChip({
     super.key,
-    required this.value,
+    required this.label,
     required this.selected,
     required this.onTap,
   });
 
-  final int value;
+  final String label;
   final bool selected;
   final VoidCallback onTap;
 
@@ -162,7 +188,7 @@ class _PresetChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(100),
         ),
         child: Text(
-          '$value',
+          label,
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,

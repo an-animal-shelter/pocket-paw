@@ -11,6 +11,7 @@ import 'screens/welcome_screen.dart';
 import 'shared/mock/mock.dart';
 import 'shared/models/care_item.dart';
 import 'shared/qa/qa_stats_sheet.dart';
+import 'shared/state/care_sender.dart';
 import 'shared/state/care_store.dart';
 import 'shared/widgets/pocket_nav_bar.dart';
 
@@ -50,7 +51,11 @@ final router = GoRouter(
           builder: (context, ref, _) => BuddyProfileScreen(
             buddy: ref.watch(buddyProvider(id)),
             onBack: () => context.pop(),
-            onCareTap: (item) => context.push(Routes.care(id, item.id)),
+            onCareTap: (item) {
+              ref.read(careSendProvider((buddyId: id, item: item)).notifier)
+                  .open();
+              context.push(Routes.care(id, item.id));
+            },
             onQaTap:
                 qaToolsEnabled ? () => showQaStatsSheet(context, id) : null,
           ),
@@ -62,17 +67,23 @@ final router = GoRouter(
           builder: (context, state) {
             final id = state.pathParameters['id']!;
             final item = _item(state.pathParameters['itemId']!);
+            final send = careSendProvider((buddyId: id, item: item));
             return Consumer(
-              builder: (context, ref, _) => CareActionScreen(
-                buddy: ref.watch(buddyProvider(id)),
-                item: item,
-                onBack: () => context.pop(),
-                onSend: (note) {
-                  ref.read(buddiesProvider.notifier)
-                      .sendCare(id, item, note: note);
-                  context.go(Routes.sent(id, item.id));
-                },
-              ),
+              builder: (context, ref, _) {
+                // 05 opens only after the order is confirmed.
+                ref.listen(send, (_, next) {
+                  if (next.phase == CarePhase.sent) {
+                    context.go(Routes.sent(id, item.id));
+                  }
+                });
+                return CareActionScreen(
+                  buddy: ref.watch(buddyProvider(id)),
+                  item: item,
+                  send: ref.watch(send),
+                  onBack: () => context.pop(),
+                  onSend: ref.read(send.notifier).send,
+                );
+              },
             );
           },
         ),
