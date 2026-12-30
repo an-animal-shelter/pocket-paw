@@ -11,13 +11,23 @@ class BuddiesNotifier extends Notifier<List<Buddy>> {
   @override
   List<Buddy> build() => MockBuddies.all;
 
-  /// Applies care rules and records the order.
+  /// Applies care rules and records the order. Call only once the order is
+  /// confirmed; an [orderId] that is already recorded is ignored.
   /// TODO(payments): charge before applying once payments exist.
-  void sendCare(String buddyId, CareItem item, {String? note}) {
+  void sendCare(
+    String buddyId,
+    CareItem item, {
+    String? note,
+    String? orderId,
+  }) {
+    final recorded = ref.read(sentCareProvider);
+    if (orderId != null && recorded.any((c) => c.orderId == orderId)) return;
+
     state = [
       for (final b in state) b.id == buddyId ? CareRules.apply(b, item) : b,
     ];
     ref.read(sentCareProvider.notifier).add(SentCare(
+          orderId: orderId,
           buddyId: buddyId,
           item: item,
           sentAt: DateTime.now(),

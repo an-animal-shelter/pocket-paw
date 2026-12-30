@@ -3,25 +3,34 @@ import 'package:material_ui/material_ui.dart';
 import '../shared/models/buddy.dart';
 import '../shared/models/care_item.dart';
 import '../shared/models/care_rules.dart';
+import '../shared/state/care_sender.dart';
 import '../shared/widgets/bar_fill.dart';
 import '../shared/widgets/care_icon.dart';
 import '../shared/widgets/round_back_button.dart';
+import '../shared/widgets/spinner.dart';
 import '../theme/app_theme.dart';
 
-/// 04 care action — "send dinner to milo".
+part 'care_action_states.dart';
+
+const _noteLimit = 500;
+
+/// 04 care action — "send dinner to milo", with its network states 4a–4c.
 class CareActionScreen extends StatefulWidget {
   const CareActionScreen({
     super.key,
     required this.buddy,
     required this.item,
     required this.onSend,
+    this.send = const CareSendState(),
     this.onBack,
   });
 
   final Buddy buddy;
   final CareItem item;
 
-  /// Called with the optional note.
+  final CareSendState send;
+
+  /// Called with the optional note, also for "try again".
   final ValueChanged<String> onSend;
   final VoidCallback? onBack;
 
@@ -30,8 +39,11 @@ class CareActionScreen extends StatefulWidget {
 }
 
 class _CareActionScreenState extends State<CareActionScreen> {
-  static const _noteLimit = 500;
-  final _note = TextEditingController();
+  late final _note = TextEditingController(text: widget.send.note);
+
+  /// Bar value shown on screen. Not updated once the care is sent, so the bar
+  /// doesn't jump while 05 is opening.
+  int _before = 0;
 
   @override
   void initState() {
@@ -45,11 +57,26 @@ class _CareActionScreenState extends State<CareActionScreen> {
     super.dispose();
   }
 
+  void _back() {
+    if (widget.onBack case final onBack?) {
+      onBack();
+    } else {
+      Navigator.maybePop(context);
+    }
+  }
+
+  void _send() {
+    FocusScope.of(context).unfocus();
+    widget.onSend(_note.text);
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = widget.buddy;
+    final phase = widget.send.phase;
     final item = widget.item;
-    final before = CareRules.currentValue(b, item.stat);
+    if (phase != CarePhase.sent) _before = CareRules.currentValue(b, item.stat);
+    final before = _before;
     final after = CareRules.applyToValue(before, item);
     final color = switch (item.stat) {
       CareStat.hunger => AppColors.terracotta,
@@ -57,6 +84,31 @@ class _CareActionScreenState extends State<CareActionScreen> {
       CareStat.mood => AppColors.honey,
     };
 
+    return switch (phase) {
+      CarePhase.idle => _form(b, item, before, after, color),
+      CarePhase.sending || CarePhase.sent => _SendingView(
+          buddy: b,
+          item: item,
+          before: before,
+          color: color,
+          note: _note,
+          onBack: _back,
+        ),
+      CarePhase.failed => _FailedView(
+          buddy: b,
+          item: item,
+          before: before,
+          color: color,
+          note: _note,
+          onBack: _back,
+          onRetry: _send,
+        ),
+      CarePhase.checking =>
+        _CheckingView(buddy: b, item: item, onBack: _back),
+    };
+  }
+
+  Widget _form(Buddy b, CareItem item, int before, int after, Color color) {
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -67,9 +119,7 @@ class _CareActionScreenState extends State<CareActionScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    RoundBackButton(
-                      onTap: widget.onBack ?? () => Navigator.maybePop(context),
-                    ),
+                    RoundBackButton(onTap: _back),
                     const SizedBox(height: 20),
                     Text(
                       CareItem.fill(item.actionTitle, b.name),
@@ -135,39 +185,7 @@ class _CareActionScreenState extends State<CareActionScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    TextField(
-                      controller: _note,
-                      maxLength: _noteLimit,
-                      minLines: 4,
-                      maxLines: 6,
-                      textCapitalization: TextCapitalization.none,
-                      style: const TextStyle(fontSize: 14, color: AppColors.ink),
-                      decoration: InputDecoration(
-                        counterText: '',
-                        hintText: 'leave a tiny note for the shelter team...',
-                        hintStyle: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.stone,
-                        ),
-                        filled: true,
-                        fillColor: AppColors.white,
-                        contentPadding: const EdgeInsets.all(14),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
-                            color: AppColors.sand,
-                            width: 1.5,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
-                            color: AppColors.terracotta,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
+                    _NoteField(controller: _note),
                   ],
                 ),
               ),
@@ -175,7 +193,7 @@ class _CareActionScreenState extends State<CareActionScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: FilledButton(
-                onPressed: () => widget.onSend(_note.text),
+                onPressed: _send,
                 child: Text('send care · ${item.priceLabel}'),
               ),
             ),
@@ -186,10 +204,65 @@ class _CareActionScreenState extends State<CareActionScreen> {
   }
 }
 
+class _NoteField extends StatelessWidget {
+  const _NoteField({
+    required this.controller,
+    this.readOnly = false,
+    this.fill = AppColors.white,
+    this.minLines = 4,
+  });
+
+  final TextEditingController controller;
+  final bool readOnly;
+  final Color fill;
+  final int minLines;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      readOnly: readOnly,
+      maxLength: _noteLimit,
+      minLines: minLines,
+      maxLines: 6,
+      textCapitalization: TextCapitalization.none,
+      style: const TextStyle(fontSize: 14, color: AppColors.ink),
+      decoration: InputDecoration(
+        counterText: '',
+        hintText: 'leave a tiny note for the shelter team...',
+        hintStyle: const TextStyle(
+          fontSize: 14,
+          color: AppColors.stone,
+        ),
+        filled: true,
+        fillColor: fill,
+        contentPadding: const EdgeInsets.all(14),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(
+            color: AppColors.sand,
+            width: 1.5,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(
+            color: AppColors.terracotta,
+            width: 1.5,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ItemCard extends StatelessWidget {
-  const _ItemCard({required this.item});
+  const _ItemCard({required this.item, this.buddyName});
 
   final CareItem item;
+
+  /// Adds "for milo" when the title doesn't mention the buddy.
+  final String? buddyName;
 
   @override
   Widget build(BuildContext context) {
@@ -217,7 +290,9 @@ class _ItemCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  item.effectLabel,
+                  buddyName == null
+                      ? item.effectLabel
+                      : 'for $buddyName · ${item.effectLabel}',
                   style: const TextStyle(fontSize: 12, color: AppColors.stone),
                 ),
               ],
@@ -243,11 +318,13 @@ class _BeforeAfterBar extends StatelessWidget {
     required this.before,
     required this.after,
     required this.color,
+    this.track = AppColors.sand,
   });
 
   final int before;
   final int after;
   final Color color;
+  final Color track;
 
   @override
   Widget build(BuildContext context) {
@@ -257,7 +334,7 @@ class _BeforeAfterBar extends StatelessWidget {
         height: 10,
         child: Stack(
           children: [
-            const Positioned.fill(child: ColoredBox(color: AppColors.sand)),
+            Positioned.fill(child: ColoredBox(color: track)),
             BarFill(
               percent: after.toDouble(),
               color: color.withValues(alpha: 0.4),

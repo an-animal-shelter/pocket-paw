@@ -12,6 +12,7 @@ class CareItem {
     required this.stat,
     required this.boost,
     required this.actionTitle,
+    required this.sendingTitle,
     required this.purpose,
     required this.sentTitle,
     required this.sentSubtitle,
@@ -39,6 +40,9 @@ class CareItem {
   /// Copy templates, `{name}` is replaced with the buddy's name.
   /// 04: "send dinner to {name}"
   final String actionTitle;
+
+  /// 4a: "sending dinner to {name}"
+  final String sendingTitle;
 
   /// 04: "100% goes straight to `<shelter>` for {purpose}." — "{name}'s evening meal"
   final String purpose;

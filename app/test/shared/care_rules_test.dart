@@ -39,7 +39,7 @@ void main() {
     final texts = [
       for (final b in MockBuddies.all) ...[b.name, b.breed, b.shelterName, b.description, b.status.label],
       for (final u in MockUpdates.all) ...[u.shelterName, u.caption],
-      for (final c in MockCareItems.all) ...[c.title, c.effectLabel],
+      for (final c in MockCareItems.all) ...[c.title, c.effectLabel, c.actionTitle, c.sendingTitle],
     ];
     for (final t in texts) {
       expect(t, t.toLowerCase(), reason: '"$t" must be lowercase');
